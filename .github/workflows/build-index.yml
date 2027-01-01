@@ -1,0 +1,46 @@
+name: Build Sheets Index
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'sheets/**'
+      - 'scripts/build_sheets_index.py'
+      - '!sheets/index.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-sheets-index
+  cancel-in-progress: false
+
+jobs:
+  build-index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate sheets/index.json
+        run: python3 scripts/build_sheets_index.py
+
+      - name: Commit updated index.json
+        run: |
+          if git diff --quiet sheets/index.json && [ -z "$(git ls-files --others --exclude-standard sheets/index.json)" ]; then
+            echo "No changes to sheets/index.json"
+            exit 0
+          fi
+          git config user.name "skybox-bot"
+          git config user.email "skybox-bot@users.noreply.github.com"
+          git add sheets/index.json
+          git commit -m "chore(sheets): auto-update sheets/index.json [skip ci]"
+          git push
